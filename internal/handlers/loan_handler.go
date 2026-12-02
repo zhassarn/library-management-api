@@ -1,0 +1,68 @@
+package handlers
+
+import (
+	"net/http"
+
+	"library-management-api/internal/models"
+	"library-management-api/internal/response"
+	"library-management-api/internal/services"
+)
+
+type LoanHandler struct {
+	service *services.LoanService
+}
+
+func NewLoanHandler(service *services.LoanService) *LoanHandler {
+	return &LoanHandler{service: service}
+}
+
+func (h *LoanHandler) GetAll(w http.ResponseWriter, r *http.Request) {
+	response.JSON(w, http.StatusOK, h.service.GetAll())
+}
+
+func (h *LoanHandler) GetActive(w http.ResponseWriter, r *http.Request) {
+	response.JSON(w, http.StatusOK, h.service.GetActive())
+}
+
+func (h *LoanHandler) GetByID(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r)
+	if !ok {
+		return
+	}
+	loan, err := h.service.GetByID(id)
+	if err != nil {
+		response.FromError(w, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, loan)
+}
+
+func (h *LoanHandler) Borrow(w http.ResponseWriter, r *http.Request) {
+	var in models.LoanInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	loan, err := h.service.Borrow(in)
+	if err != nil {
+		response.FromError(w, err)
+		return
+	}
+	response.JSON(w, http.StatusCreated, loan)
+}
+
+func (h *LoanHandler) Return(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r)
+	if !ok {
+		return
+	}
+	loan, err := h.service.Return(id)
+	if err != nil {
+		response.FromError(w, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, loan)
+}
+
+func (h *LoanHandler) Statistics(w http.ResponseWriter, r *http.Request) {
+	response.JSON(w, http.StatusOK, h.service.Statistics())
+}
