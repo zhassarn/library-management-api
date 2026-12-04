@@ -18,7 +18,8 @@ func NewBookHandler(service *services.BookService) *BookHandler {
 }
 
 func (h *BookHandler) GetAll(w http.ResponseWriter, r *http.Request) {
-	response.JSON(w, http.StatusOK, h.service.GetAll())
+	result, err := h.service.GetAll(r.Context())
+	respond(w, http.StatusOK, result, err)
 }
 
 func (h *BookHandler) GetByID(w http.ResponseWriter, r *http.Request) {
@@ -26,7 +27,7 @@ func (h *BookHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	book, err := h.service.GetByID(id)
+	book, err := h.service.GetByID(r.Context(), id)
 	if err != nil {
 		response.FromError(w, err)
 		return
@@ -39,7 +40,7 @@ func (h *BookHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	book, err := h.service.Create(in)
+	book, err := h.service.Create(r.Context(), in)
 	if err != nil {
 		response.FromError(w, err)
 		return
@@ -56,7 +57,7 @@ func (h *BookHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	book, err := h.service.Update(id, in)
+	book, err := h.service.Update(r.Context(), id, in)
 	if err != nil {
 		response.FromError(w, err)
 		return
@@ -69,7 +70,7 @@ func (h *BookHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.service.Delete(id); err != nil {
+	if err := h.service.Delete(r.Context(), id); err != nil {
 		response.FromError(w, err)
 		return
 	}
@@ -91,5 +92,6 @@ func (h *BookHandler) Search(w http.ResponseWriter, r *http.Request) {
 		}
 		filter.Year = year
 	}
-	response.JSON(w, http.StatusOK, h.service.Search(filter))
+	result, err := h.service.Search(r.Context(), filter)
+	respond(w, http.StatusOK, result, err)
 }

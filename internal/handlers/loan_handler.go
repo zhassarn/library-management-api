@@ -17,11 +17,13 @@ func NewLoanHandler(service *services.LoanService) *LoanHandler {
 }
 
 func (h *LoanHandler) GetAll(w http.ResponseWriter, r *http.Request) {
-	response.JSON(w, http.StatusOK, h.service.GetAll())
+	result, err := h.service.GetAll(r.Context())
+	respond(w, http.StatusOK, result, err)
 }
 
 func (h *LoanHandler) GetActive(w http.ResponseWriter, r *http.Request) {
-	response.JSON(w, http.StatusOK, h.service.GetActive())
+	result, err := h.service.GetActive(r.Context())
+	respond(w, http.StatusOK, result, err)
 }
 
 func (h *LoanHandler) GetByID(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +31,7 @@ func (h *LoanHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	loan, err := h.service.GetByID(id)
+	loan, err := h.service.GetByID(r.Context(), id)
 	if err != nil {
 		response.FromError(w, err)
 		return
@@ -42,7 +44,7 @@ func (h *LoanHandler) Borrow(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	loan, err := h.service.Borrow(in)
+	loan, err := h.service.Borrow(r.Context(), in)
 	if err != nil {
 		response.FromError(w, err)
 		return
@@ -55,7 +57,7 @@ func (h *LoanHandler) Return(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	loan, err := h.service.Return(id)
+	loan, err := h.service.Return(r.Context(), id)
 	if err != nil {
 		response.FromError(w, err)
 		return
@@ -64,5 +66,6 @@ func (h *LoanHandler) Return(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *LoanHandler) Statistics(w http.ResponseWriter, r *http.Request) {
-	response.JSON(w, http.StatusOK, h.service.Statistics())
+	result, err := h.service.Statistics(r.Context())
+	respond(w, http.StatusOK, result, err)
 }

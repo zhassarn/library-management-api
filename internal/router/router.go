@@ -1,59 +1,87 @@
 package router
 
 import (
+	"database/sql"
 	"net/http"
 	"strings"
 
 	"library-management-api/internal/docs"
 	"library-management-api/internal/handlers"
 	"library-management-api/internal/middleware"
+	"library-management-api/internal/models"
 	"library-management-api/internal/response"
 	"library-management-api/internal/services"
-	"library-management-api/internal/storage"
 )
 
 var knownMethods = []string{
 	http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
 }
 
+var (
+	allRoles  = []string{models.RoleUser, models.RoleAdmin}
+	adminOnly = []string{models.RoleAdmin}
+)
+
 type apiRouter struct {
 	mux *http.ServeMux
 }
 
-func New(store *storage.MemoryStorage) http.Handler {
-	books := handlers.NewBookHandler(services.NewBookService(store))
-	readers := handlers.NewReaderHandler(services.NewReaderService(store))
-	loans := handlers.NewLoanHandler(services.NewLoanService(store))
+type routes struct {
+	mux    *http.ServeMux
+	tokens *services.TokenManager
+}
 
-	mux := http.NewServeMux()
+func (rt routes) public(pattern string, h http.HandlerFunc) {
+	rt.mux.Handle(pattern, h)
+}
 
-	mux.HandleFunc("GET /api/books", books.GetAll)
-	mux.HandleFunc("GET /api/books/search", books.Search)
-	mux.HandleFunc("GET /api/books/{id}", books.GetByID)
-	mux.HandleFunc("POST /api/books", books.Create)
-	mux.HandleFunc("PUT /api/books/{id}", books.Update)
-	mux.HandleFunc("DELETE /api/books/{id}", books.Delete)
+func (rt routes) protected(pattern string, h http.HandlerFunc, roles ...string) {
+	handler := middleware.RequireRoles(roles...)(h)
+	rt.mux.Handle(pattern, middleware.Authenticate(rt.tokens)(handler))
+}
 
-	mux.HandleFunc("GET /api/readers", readers.GetAll)
-	mux.HandleFunc("GET /api/readers/{id}", readers.GetByID)
-	mux.HandleFunc("POST /api/readers", readers.Create)
-	mux.HandleFunc("PUT /api/readers/{id}", readers.Update)
-	mux.HandleFunc("DELETE /api/readers/{id}", readers.Delete)
-	mux.HandleFunc("GET /api/readers/{id}/loans", readers.GetLoans)
+func New(db *sql.DB, tokens *services.TokenManager) http.Handler {
+	health := handlers.NewHealthHandler(services.NewHealthService(db))
+	auth := handlers.NewAuthHandler(services.NewAuthService(db, tokens))
+	books := handlers.NewBookHandler(services.NewBookService(db))
+	readers := handlers.NewReaderHandler(services.NewReaderService(db))
+	loans := handlers.NewLoanHandler(services.NewLoanService(db))
 
-	mux.HandleFunc("GET /api/loans", loans.GetAll)
-	mux.HandleFunc("GET /api/loans/active", loans.GetActive)
-	mux.HandleFunc("GET /api/loans/{id}", loans.GetByID)
-	mux.HandleFunc("POST /api/loans", loans.Borrow)
-	mux.HandleFunc("PUT /api/loans/{id}/return", loans.Return)
-	mux.HandleFunc("GET /api/statistics", loans.Statistics)
+	rt := routes{mux: http.NewServeMux(), tokens: tokens}
 
-	mux.HandleFunc("GET /{$}", docs.RedirectToSwagger)
-	mux.HandleFunc("GET /swagger", docs.RedirectToSwagger)
-	mux.HandleFunc("GET /swagger/{$}", docs.SwaggerUI)
-	mux.HandleFunc("GET /swagger/openapi.json", docs.Spec)
+	rt.public("GET /api/health", health.Health)
+	rt.public("GET /api/health/db", health.Database)
+	rt.public("POST /api/auth/register", auth.Register)
+	rt.public("POST /api/auth/login", auth.Login)
+	rt.protected("GET /api/auth/me", auth.Me, allRoles...)
 
-	var handler http.Handler = &apiRouter{mux: mux}
+	rt.protected("GET /api/books", books.GetAll, allRoles...)
+	rt.protected("GET /api/books/search", books.Search, allRoles...)
+	rt.protected("GET /api/books/{id}", books.GetByID, allRoles...)
+	rt.protected("POST /api/books", books.Create, adminOnly...)
+	rt.protected("PUT /api/books/{id}", books.Update, adminOnly...)
+	rt.protected("DELETE /api/books/{id}", books.Delete, adminOnly...)
+
+	rt.protected("GET /api/readers", readers.GetAll, adminOnly...)
+	rt.protected("GET /api/readers/{id}", readers.GetByID, adminOnly...)
+	rt.protected("POST /api/readers", readers.Create, adminOnly...)
+	rt.protected("PUT /api/readers/{id}", readers.Update, adminOnly...)
+	rt.protected("DELETE /api/readers/{id}", readers.Delete, adminOnly...)
+	rt.protected("GET /api/readers/{id}/loans", readers.GetLoans, adminOnly...)
+
+	rt.protected("GET /api/loans", loans.GetAll, adminOnly...)
+	rt.protected("GET /api/loans/active", loans.GetActive, adminOnly...)
+	rt.protected("GET /api/loans/{id}", loans.GetByID, adminOnly...)
+	rt.protected("POST /api/loans", loans.Borrow, adminOnly...)
+	rt.protected("PUT /api/loans/{id}/return", loans.Return, adminOnly...)
+	rt.protected("GET /api/statistics", loans.Statistics, adminOnly...)
+
+	rt.public("GET /{$}", docs.RedirectToSwagger)
+	rt.public("GET /swagger", docs.RedirectToSwagger)
+	rt.public("GET /swagger/{$}", docs.SwaggerUI)
+	rt.public("GET /swagger/openapi.json", docs.Spec)
+
+	var handler http.Handler = &apiRouter{mux: rt.mux}
 	handler = middleware.Recovery(handler)
 	handler = middleware.Logging(handler)
 	return handler

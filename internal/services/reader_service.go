@@ -1,193 +1,127 @@
 package services
 
 import (
-	"sort"
-	"strings"
+	"context"
+	"database/sql"
 
+	"library-management-api/internal/database"
 	"library-management-api/internal/models"
-	"library-management-api/internal/storage"
+	"library-management-api/internal/repository"
 )
 
-const (
-	MinReaderAge = 6
-	MaxReaderAge = 120
+var (
+	errReaderNotFound = notFound("READER_NOT_FOUND", "Оқырман табылмады")
+	errReaderEmail    = conflict("EMAIL_ALREADY_EXISTS", "Бұл email бұрын тіркелген")
 )
 
 type ReaderService struct {
-	store *storage.MemoryStorage
+	db      *sql.DB
+	readers *repository.ReaderRepository
+	loans   *repository.LoanRepository
 }
 
-func NewReaderService(store *storage.MemoryStorage) *ReaderService {
-	return &ReaderService{store: store}
+func NewReaderService(db *sql.DB) *ReaderService {
+	return &ReaderService{
+		db:      db,
+		readers: repository.NewReaderRepository(db),
+		loans:   repository.NewLoanRepository(db),
+	}
 }
 
-func (s *ReaderService) GetAll(name string) []models.Reader {
-	s.store.Mu.RLock()
-	defer s.store.Mu.RUnlock()
-	readers := sortedReaders(s.store.Readers)
-	if strings.TrimSpace(name) == "" {
-		return readers
-	}
-	result := make([]models.Reader, 0)
-	for _, r := range readers {
-		if matchesReaderName(r, name) {
-			result = append(result, r)
-		}
-	}
-	return result
+func (s *ReaderService) GetAll(ctx context.Context, name string) ([]models.Reader, error) {
+	readers, err := s.readers.List(ctx, name)
+	return readers, dbError(err)
 }
 
-func (s *ReaderService) GetByID(id int) (*models.Reader, error) {
-	s.store.Mu.RLock()
-	defer s.store.Mu.RUnlock()
-	return findReader(s.store, id)
-}
-
-func (s *ReaderService) Create(in models.ReaderInput) (*models.Reader, error) {
-	in = normalizeReaderInput(in)
-	if err := validateReader(in); err != nil {
-		return nil, err
-	}
-	s.store.Mu.Lock()
-	defer s.store.Mu.Unlock()
-	if emailExists(s.store, in.Email, 0) {
-		return nil, conflict("EMAIL_ALREADY_EXISTS", "Бұл email бұрын тіркелген")
-	}
-	reader := models.Reader{ID: s.store.NextReaderID()}
-	applyReaderInput(&reader, in, true)
-	s.store.Readers[reader.ID] = reader
-	return &reader, nil
-}
-
-func (s *ReaderService) Update(id int, in models.ReaderInput) (*models.Reader, error) {
-	in = normalizeReaderInput(in)
-	if err := validateReader(in); err != nil {
-		return nil, err
-	}
-	s.store.Mu.Lock()
-	defer s.store.Mu.Unlock()
-	reader, err := findReader(s.store, id)
+func (s *ReaderService) GetByID(ctx context.Context, id int) (*models.Reader, error) {
+	reader, err := s.readers.GetByID(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, notFoundOr(err, errReaderNotFound)
 	}
-	if emailExists(s.store, in.Email, id) {
-		return nil, conflict("EMAIL_ALREADY_EXISTS", "Бұл email бұрын тіркелген")
-	}
-	applyReaderInput(reader, in, reader.IsActive)
-	s.store.Readers[id] = *reader
 	return reader, nil
 }
 
-func (s *ReaderService) Delete(id int) error {
-	s.store.Mu.Lock()
-	defer s.store.Mu.Unlock()
-	if _, err := findReader(s.store, id); err != nil {
-		return err
-	}
-	if countActiveLoansByReader(s.store, id) > 0 {
-		return conflict("READER_HAS_ACTIVE_LOANS", "Оқырманның белсенді берілімдері бар, оны жоюға болмайды")
-	}
-	delete(s.store.Readers, id)
-	return nil
-}
-
-func (s *ReaderService) GetLoans(id int) ([]models.Loan, error) {
-	s.store.Mu.RLock()
-	defer s.store.Mu.RUnlock()
-	if _, err := findReader(s.store, id); err != nil {
+func (s *ReaderService) Create(ctx context.Context, in models.ReaderInput) (*models.Reader, error) {
+	in = normalizeReaderInput(in)
+	if err := validateReader(in); err != nil {
 		return nil, err
 	}
-	result := make([]models.Loan, 0)
-	for _, l := range sortedLoans(s.store.Loans) {
-		if l.ReaderID == id {
-			result = append(result, l)
+	exists, err := s.readers.EmailExists(ctx, in.Email, 0)
+	if err != nil {
+		return nil, dbError(err)
+	}
+	if exists {
+		return nil, errReaderEmail
+	}
+	reader := &models.Reader{}
+	applyReaderInput(reader, in, true)
+	if err := s.readers.Create(ctx, reader); err != nil {
+		return nil, readerWriteError(err)
+	}
+	return reader, nil
+}
+
+func (s *ReaderService) Update(ctx context.Context, id int, in models.ReaderInput) (*models.Reader, error) {
+	in = normalizeReaderInput(in)
+	if err := validateReader(in); err != nil {
+		return nil, err
+	}
+	var updated *models.Reader
+	err := database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
+		readers := s.readers.WithTx(tx)
+		reader, err := readers.GetByIDForUpdate(ctx, id)
+		if err != nil {
+			return notFoundOr(err, errReaderNotFound)
 		}
-	}
-	return result, nil
-}
-
-func findReader(store *storage.MemoryStorage, id int) (*models.Reader, error) {
-	reader, ok := store.Readers[id]
-	if !ok {
-		return nil, notFound("READER_NOT_FOUND", "Оқырман табылмады")
-	}
-	return &reader, nil
-}
-
-func normalizeReaderInput(in models.ReaderInput) models.ReaderInput {
-	in.FirstName = strings.TrimSpace(in.FirstName)
-	in.LastName = strings.TrimSpace(in.LastName)
-	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
-	return in
-}
-
-func validateReader(in models.ReaderInput) error {
-	if in.FirstName == "" {
-		return badRequest("VALIDATION_ERROR", "firstName өрісі міндетті")
-	}
-	if in.LastName == "" {
-		return badRequest("VALIDATION_ERROR", "lastName өрісі міндетті")
-	}
-	if !IsValidEmail(in.Email) {
-		return badRequest("VALIDATION_ERROR", "email форматы қате")
-	}
-	if in.Age < MinReaderAge || in.Age > MaxReaderAge {
-		return badRequest("VALIDATION_ERROR", "age 6-дан 120-ға дейін болуы керек")
-	}
-	return nil
-}
-
-func IsValidEmail(email string) bool {
-	at := strings.Index(email, "@")
-	if at < 1 || at != strings.LastIndex(email, "@") || strings.Contains(email, " ") {
-		return false
-	}
-	domain := email[at+1:]
-	dot := strings.LastIndex(domain, ".")
-	return dot > 0 && dot < len(domain)-1
-}
-
-func emailExists(store *storage.MemoryStorage, email string, exceptID int) bool {
-	for id, r := range store.Readers {
-		if id != exceptID && strings.EqualFold(r.Email, email) {
-			return true
+		exists, err := readers.EmailExists(ctx, in.Email, id)
+		if err != nil {
+			return err
 		}
-	}
-	return false
-}
-
-func applyReaderInput(reader *models.Reader, in models.ReaderInput, defaultActive bool) {
-	reader.FirstName = in.FirstName
-	reader.LastName = in.LastName
-	reader.Email = in.Email
-	reader.Age = in.Age
-	if in.IsActive != nil {
-		reader.IsActive = *in.IsActive
-	} else {
-		reader.IsActive = defaultActive
-	}
-}
-
-func matchesReaderName(r models.Reader, name string) bool {
-	full := r.FirstName + " " + r.LastName
-	return containsFold(full, strings.TrimSpace(name))
-}
-
-func sortedReaders(m map[int]models.Reader) []models.Reader {
-	readers := make([]models.Reader, 0, len(m))
-	for _, r := range m {
-		readers = append(readers, r)
-	}
-	sort.Slice(readers, func(i, j int) bool { return readers[i].ID < readers[j].ID })
-	return readers
-}
-
-func countActiveLoansByReader(store *storage.MemoryStorage, readerID int) int {
-	count := 0
-	for _, l := range store.Loans {
-		if l.ReaderID == readerID && !l.IsReturned {
-			count++
+		if exists {
+			return errReaderEmail
 		}
+		applyReaderInput(reader, in, reader.IsActive)
+		if err := readers.Update(ctx, reader); err != nil {
+			return readerWriteError(err)
+		}
+		updated = reader
+		return nil
+	})
+	if err != nil {
+		return nil, dbError(err)
 	}
-	return count
+	return updated, nil
+}
+
+func (s *ReaderService) Delete(ctx context.Context, id int) error {
+	err := database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
+		readers, loans := s.readers.WithTx(tx), s.loans.WithTx(tx)
+		if _, err := readers.GetByIDForUpdate(ctx, id); err != nil {
+			return notFoundOr(err, errReaderNotFound)
+		}
+		active, err := loans.CountActiveByReader(ctx, id)
+		if err != nil {
+			return err
+		}
+		if active > 0 {
+			return conflict("READER_HAS_ACTIVE_LOANS", "Оқырманның белсенді берілімдері бар, оны жоюға болмайды")
+		}
+		return readers.Delete(ctx, id)
+	})
+	return dbError(err)
+}
+
+func (s *ReaderService) GetLoans(ctx context.Context, id int) ([]models.Loan, error) {
+	if _, err := s.GetByID(ctx, id); err != nil {
+		return nil, err
+	}
+	loans, err := s.loans.ListByReader(ctx, id)
+	return loans, dbError(err)
+}
+
+func readerWriteError(err error) error {
+	if constraint, ok := repository.UniqueViolation(err); ok && constraint == "readers_email_key" {
+		return errReaderEmail
+	}
+	return dbError(err)
 }

@@ -39,3 +39,11 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	}
 	return true
 }
+
+func respond(w http.ResponseWriter, status int, result any, err error) {
+	if err != nil {
+		response.FromError(w, err)
+		return
+	}
+	response.JSON(w, status, result)
+}

@@ -1,11 +1,29 @@
 {
   "info": {
-    "name": "Library Management API — 15 сценарий",
+    "name": "Library Management API v2 — 20 сценарий",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "userToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "expiredToken",
+      "value": ""
+    }
+  ],
   "item": [
     {
-      "name": "01 Кітаптар тізімі",
+      "name": "01 Сервер жұмысын тексеру",
       "request": {
         "method": "GET",
         "header": [
@@ -15,21 +33,42 @@
           }
         ],
         "url": {
-          "raw": "http://localhost:8080/api/books",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/api/health",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "8080",
           "path": [
             "api",
-            "books"
+            "health"
           ]
         }
       }
     },
     {
-      "name": "02 Кітап қосу",
+      "name": "02 PostgreSQL қосылымын тексеру",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/health/db",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "health",
+            "db"
+          ]
+        }
+      }
+    },
+    {
+      "name": "03 Пайдаланушыны тіркеу",
       "request": {
         "method": "POST",
         "header": [
@@ -39,12 +78,236 @@
           }
         ],
         "url": {
-          "raw": "http://localhost:8080/api/books",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/api/auth/register",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "8080",
+          "path": [
+            "api",
+            "auth",
+            "register"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"aruzhan\",\n  \"email\": \"aruzhan@mail.kz\",\n  \"password\": \"Secret123\"\n}"
+        }
+      }
+    },
+    {
+      "name": "04 Email қайта тіркеу (409)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "register"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"aruzhan2\",\n  \"email\": \"aruzhan@mail.kz\",\n  \"password\": \"Secret123\"\n}"
+        }
+      }
+    },
+    {
+      "name": "05 Дұрыс деректермен кіру (USER токені)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"aruzhan@mail.kz\",\n  \"password\": \"Secret123\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "if (body.result && body.result.token) {",
+              "    pm.collectionVariables.set(\"userToken\", body.result.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Қате құпиясөзбен кіру (401)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"aruzhan@mail.kz\",\n  \"password\": \"Wrong123\"\n}"
+        }
+      }
+    },
+    {
+      "name": "07 Токенсіз сұраныс (401)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "name": "08 Қате JWT (401)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer abc.def.ghi"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "name": "09 Мерзімі өткен JWT (401)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{expiredToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "name": "10 USER рөлімен кітаптар тізімі",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "name": "11 USER рөлімен кітап құру (403)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
           "path": [
             "api",
             "books"
@@ -57,9 +320,9 @@
       }
     },
     {
-      "name": "03 Кітапты ID бойынша алу",
+      "name": "12a ADMIN ретінде кіру",
       "request": {
-        "method": "GET",
+        "method": "POST",
         "header": [
           {
             "key": "Content-Type",
@@ -67,12 +330,85 @@
           }
         ],
         "url": {
-          "raw": "http://localhost:8080/api/books/6",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/api/auth/login",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "8080",
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@library.kz\",\n  \"password\": \"Admin123!\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "if (body.result && body.result.token) {",
+              "    pm.collectionVariables.set(\"adminToken\", body.result.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 ADMIN рөлімен кітап құру",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Learning Go\",\n  \"author\": \"Jon Bodner\",\n  \"year\": 2021,\n  \"genre\": \"IT\",\n  \"totalCopies\": 2\n}"
+        }
+      }
+    },
+    {
+      "name": "13 Кітапты PostgreSQL-ден алу",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/6",
+          "host": [
+            "{{baseUrl}}"
+          ],
           "path": [
             "api",
             "books",
@@ -82,22 +418,24 @@
       }
     },
     {
-      "name": "04 Кітапты жаңарту",
+      "name": "14a Кітапты жаңарту",
       "request": {
         "method": "PUT",
         "header": [
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
           }
         ],
         "url": {
-          "raw": "http://localhost:8080/api/books/6",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/api/books/6",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "8080",
           "path": [
             "api",
             "books",
@@ -111,22 +449,191 @@
       }
     },
     {
-      "name": "05 Автор бойынша іздеу",
+      "name": "14b Кітапты жою",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/2",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "2"
+          ]
+        }
+      }
+    },
+    {
+      "name": "15 Қайта іске қосқаннан кейін тексеру",
       "request": {
         "method": "GET",
         "header": [
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
           }
         ],
         "url": {
-          "raw": "http://localhost:8080/api/books/search?author=Martin&genre=IT",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/api/books",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "8080",
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "name": "16 Транзакциямен кітап беру",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/loans",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "loans"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bookId\": 6,\n  \"readerId\": 2,\n  \"days\": 14\n}"
+        }
+      }
+    },
+    {
+      "name": "17a Қате беру – белсенді емес оқырман (ROLLBACK)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/loans",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "loans"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bookId\": 6,\n  \"readerId\": 3\n}"
+        }
+      }
+    },
+    {
+      "name": "17b ROLLBACK тексеру – availableCopies өзгермеді",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/6",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "6"
+          ]
+        }
+      }
+    },
+    {
+      "name": "18 Соңғы дананы тексеру (concurrent-loans кейін)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/5",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "5"
+          ]
+        }
+      }
+    },
+    {
+      "name": "19a SQL-инъекция – іздеу",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/search?author=' OR '1'='1",
+          "host": [
+            "{{baseUrl}}"
+          ],
           "path": [
             "api",
             "books",
@@ -135,18 +642,14 @@
           "query": [
             {
               "key": "author",
-              "value": "Martin"
-            },
-            {
-              "key": "genre",
-              "value": "IT"
+              "value": "' OR '1'='1"
             }
           ]
         }
       }
     },
     {
-      "name": "06 Оқырман құру",
+      "name": "19b SQL-инъекция – login",
       "request": {
         "method": "POST",
         "header": [
@@ -156,230 +659,68 @@
           }
         ],
         "url": {
-          "raw": "http://localhost:8080/api/readers",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/api/auth/login",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "8080",
           "path": [
             "api",
-            "readers"
+            "auth",
+            "login"
           ]
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"firstName\": \"Дана\",\n  \"lastName\": \"Әбілқызы\",\n  \"email\": \"dana@mail.kz\",\n  \"age\": 19\n}"
+          "raw": "{\n  \"email\": \"' OR 1=1 --\",\n  \"password\": \"x\"\n}"
         }
       }
     },
     {
-      "name": "07 Email қайта тіркеу (409)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "http://localhost:8080/api/readers",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8080",
-          "path": [
-            "api",
-            "readers"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"firstName\": \"Дана\",\n  \"lastName\": \"Басқа\",\n  \"email\": \"dana@mail.kz\",\n  \"age\": 22\n}"
-        }
-      }
-    },
-    {
-      "name": "08 Қолжетімді кітапты беру",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "http://localhost:8080/api/loans",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8080",
-          "path": [
-            "api",
-            "loans"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"bookId\": 5,\n  \"readerId\": 4,\n  \"days\": 14\n}"
-        }
-      }
-    },
-    {
-      "name": "09 Даналары жоқ кітапты беру (409)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "http://localhost:8080/api/loans",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8080",
-          "path": [
-            "api",
-            "loans"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"bookId\": 5,\n  \"readerId\": 1\n}"
-        }
-      }
-    },
-    {
-      "name": "10 Жоқ оқырманға беру (404)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "http://localhost:8080/api/loans",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8080",
-          "path": [
-            "api",
-            "loans"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"bookId\": 1,\n  \"readerId\": 999\n}"
-        }
-      }
-    },
-    {
-      "name": "11 Кітапты қайтару",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "http://localhost:8080/api/loans/5/return",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8080",
-          "path": [
-            "api",
-            "loans",
-            "5",
-            "return"
-          ]
-        }
-      }
-    },
-    {
-      "name": "12 Қайта қайтару (409)",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "http://localhost:8080/api/loans/5/return",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8080",
-          "path": [
-            "api",
-            "loans",
-            "5",
-            "return"
-          ]
-        }
-      }
-    },
-    {
-      "name": "13 Оқырманның берілім тарихы",
+      "name": "19c SQL-инъекция – path параметр",
       "request": {
         "method": "GET",
         "header": [
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
           }
         ],
         "url": {
-          "raw": "http://localhost:8080/api/readers/4/loans",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/api/books/1;DROP TABLE books",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "8080",
           "path": [
             "api",
-            "readers",
-            "4",
-            "loans"
+            "books",
+            "1;DROP TABLE books"
           ]
         }
       }
     },
     {
-      "name": "14 Статистика",
+      "name": "20 PostgreSQL статистикасы",
       "request": {
         "method": "GET",
         "header": [
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
           }
         ],
         "url": {
-          "raw": "http://localhost:8080/api/statistics",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/api/statistics",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "8080",
           "path": [
             "api",
             "statistics"
@@ -388,30 +729,29 @@
       }
     },
     {
-      "name": "15 Қате JSON (400)",
+      "name": "Қосымша: GET /api/auth/me",
       "request": {
-        "method": "POST",
+        "method": "GET",
         "header": [
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{userToken}}"
           }
         ],
         "url": {
-          "raw": "http://localhost:8080/api/books",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/api/auth/me",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "8080",
           "path": [
             "api",
-            "books"
+            "auth",
+            "me"
           ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\"title\": \"Bad\","
         }
       }
     }

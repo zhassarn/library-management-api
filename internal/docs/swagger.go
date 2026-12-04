@@ -14,7 +14,7 @@ const swaggerPage = `<!DOCTYPE html>
 <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
 <script>
 window.onload = function () {
-  SwaggerUIBundle({ url: "/swagger/openapi.json", dom_id: "#swagger-ui", displayRequestDuration: true });
+  SwaggerUIBundle({ url: "/swagger/openapi.json", dom_id: "#swagger-ui", displayRequestDuration: true, persistAuthorization: true });
 };
 </script>
 </body>

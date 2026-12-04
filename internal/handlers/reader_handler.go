@@ -17,7 +17,8 @@ func NewReaderHandler(service *services.ReaderService) *ReaderHandler {
 }
 
 func (h *ReaderHandler) GetAll(w http.ResponseWriter, r *http.Request) {
-	response.JSON(w, http.StatusOK, h.service.GetAll(r.URL.Query().Get("name")))
+	result, err := h.service.GetAll(r.Context(), r.URL.Query().Get("name"))
+	respond(w, http.StatusOK, result, err)
 }
 
 func (h *ReaderHandler) GetByID(w http.ResponseWriter, r *http.Request) {
@@ -25,7 +26,7 @@ func (h *ReaderHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	reader, err := h.service.GetByID(id)
+	reader, err := h.service.GetByID(r.Context(), id)
 	if err != nil {
 		response.FromError(w, err)
 		return
@@ -38,7 +39,7 @@ func (h *ReaderHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	reader, err := h.service.Create(in)
+	reader, err := h.service.Create(r.Context(), in)
 	if err != nil {
 		response.FromError(w, err)
 		return
@@ -55,7 +56,7 @@ func (h *ReaderHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	reader, err := h.service.Update(id, in)
+	reader, err := h.service.Update(r.Context(), id, in)
 	if err != nil {
 		response.FromError(w, err)
 		return
@@ -68,7 +69,7 @@ func (h *ReaderHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.service.Delete(id); err != nil {
+	if err := h.service.Delete(r.Context(), id); err != nil {
 		response.FromError(w, err)
 		return
 	}
@@ -80,7 +81,7 @@ func (h *ReaderHandler) GetLoans(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	loans, err := h.service.GetLoans(id)
+	loans, err := h.service.GetLoans(r.Context(), id)
 	if err != nil {
 		response.FromError(w, err)
 		return

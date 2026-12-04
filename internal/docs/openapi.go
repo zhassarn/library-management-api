@@ -4,8 +4,8 @@ const OpenAPISpec = `{
   "openapi": "3.0.3",
   "info": {
     "title": "Library Management API",
-    "version": "1.0.0",
-    "description": "Кітапхананы басқаруға арналған REST API (Go, net/http). Деректер жедел жадта сақталады."
+    "version": "2.0.0",
+    "description": "Кітапхананы басқаруға арналған REST API (Go, net/http, PostgreSQL, JWT). Алдымен POST /api/auth/login арқылы токен алып, жоғарыдағы Authorize батырмасына енгізіңіз. Әкімші: admin@library.kz / Admin123!"
   },
   "servers": [
     {
@@ -13,6 +13,14 @@ const OpenAPISpec = `{
     }
   ],
   "tags": [
+    {
+      "name": "Health",
+      "description": "Жұмыс қабілеті"
+    },
+    {
+      "name": "Auth",
+      "description": "Тіркелу және аутентификация"
+    },
     {
       "name": "Books",
       "description": "Кітаптар"
@@ -31,6 +39,333 @@ const OpenAPISpec = `{
     }
   ],
   "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Сервердің жұмыс қабілетін тексеру",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Сәтті",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    }
+                  ],
+                  "properties": {
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "example": "UP"
+                        },
+                        "time": {
+                          "type": "string"
+                        },
+                        "uptimeSeconds": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/db": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "PostgreSQL қосылымын тексеру",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Сәтті",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    }
+                  ],
+                  "properties": {
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "database": {
+                          "type": "string",
+                          "example": "UP"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Пайдаланушыны тіркеу (USER рөлі)",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterInput"
+              },
+              "example": {
+                "username": "aruzhan",
+                "email": "aruzhan@mail.kz",
+                "password": "Secret123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Құрылды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    }
+                  ],
+                  "properties": {
+                    "result": {
+                      "$ref": "#/components/schemas/User"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Қате деректер / қате JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Бизнес-ереже бұзылды",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Кіру және JWT алу",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              },
+              "example": {
+                "email": "admin@library.kz",
+                "password": "Admin123!"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Сәтті",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    }
+                  ],
+                  "properties": {
+                    "result": {
+                      "$ref": "#/components/schemas/LoginResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Қате деректер / қате JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Email немесе құпиясөз қате",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Ағымдағы пайдаланушы",
+        "description": "Рұқсат: USER, ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Сәтті",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    }
+                  ],
+                  "properties": {
+                    "result": {
+                      "$ref": "#/components/schemas/User"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/books": {
       "get": {
         "tags": [
@@ -59,8 +394,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: USER, ADMIN"
       },
       "post": {
         "tags": [
@@ -113,8 +505,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       }
     },
     "/api/books/search": {
@@ -195,8 +644,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: USER, ADMIN"
       }
     },
     "/api/books/{id}": {
@@ -256,8 +762,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: USER, ADMIN"
       },
       "put": {
         "tags": [
@@ -342,8 +905,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       },
       "delete": {
         "tags": [
@@ -411,8 +1031,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       }
     },
     "/api/readers": {
@@ -454,8 +1131,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       },
       "post": {
         "tags": [
@@ -517,8 +1251,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       }
     },
     "/api/readers/{id}": {
@@ -578,8 +1369,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       },
       "put": {
         "tags": [
@@ -664,8 +1512,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       },
       "delete": {
         "tags": [
@@ -733,8 +1638,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       }
     },
     "/api/readers/{id}/loans": {
@@ -797,8 +1759,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       }
     },
     "/api/loans": {
@@ -829,8 +1848,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       },
       "post": {
         "tags": [
@@ -901,8 +1977,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       }
     },
     "/api/loans/active": {
@@ -933,8 +2066,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       }
     },
     "/api/loans/{id}": {
@@ -994,8 +2184,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       }
     },
     "/api/loans/{id}/return": {
@@ -1065,8 +2312,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       }
     },
     "/api/statistics": {
@@ -1094,8 +2398,65 @@ const OpenAPISpec = `{
                 }
               }
             }
+          },
+          "401": {
+            "description": "Токен жоқ, жарамсыз немесе мерзімі өткен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 401,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "TOKEN_MISSING",
+                  "errorMessage": "Авторизация токені жоқ"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Рөл жеткіліксіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 403,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "FORBIDDEN",
+                  "errorMessage": "Бұл әрекетке рұқсат жоқ: USER рөлі жеткіліксіз"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Дерекқор уақытша қолжетімсіз",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "statusCode": 503,
+                  "isSuccess": false,
+                  "result": null,
+                  "errorCode": "DB_UNAVAILABLE",
+                  "errorMessage": "Дерекқор уақытша қолжетімсіз"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Рұқсат: ADMIN"
       }
     }
   },
@@ -1386,6 +2747,100 @@ const OpenAPISpec = `{
             }
           }
         }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "ADMIN"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RegisterInput": {
+        "type": "object",
+        "required": [
+          "username",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 50
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8
+          }
+        }
+      },
+      "LoginInput": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "LoginResult": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "POST /api/auth/login арқылы алынған токен"
       }
     }
   }
